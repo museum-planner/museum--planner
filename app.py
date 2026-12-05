@@ -2,7 +2,7 @@ import json
 import math
 
 import streamlit as st
-import plotly.graph_objects as go
+import pandas as pd
 
 from planner import load_museum, search, one_go
 
@@ -78,39 +78,14 @@ def timeline_html(best, rooms):
 
 
 def curve_figure(best, base):
-    fig = go.Figure()
-
+    rows = []
     if base:
-        fig.add_trace(go.Scatter(
-            x=[p[0] for p in base["trail"]], y=[p[1] for p in base["trail"]],
-            mode="lines", name="一口气看完",
-            line=dict(color="#d98a68", width=2, dash="dot"),
-        ))
+        for t, f in base["trail"]:
+            rows.append({"馆内分钟": t, "疲劳值": f, "方案": "一口气看完"})
+    for t, f in best["trail"]:
+        rows.append({"馆内分钟": t, "疲劳值": f, "方案": "本系统方案"})
+    return pd.DataFrame(rows)
 
-    fig.add_trace(go.Scatter(
-        x=[p[0] for p in best["trail"]], y=[p[1] for p in best["trail"]],
-        mode="lines+markers", name="本系统方案",
-        line=dict(color="#1f4a3f", width=3),
-        marker=dict(size=5),
-    ))
-
-    fig.add_hline(y=60, line_dash="dash", line_color="#b45f3f", opacity=.45,
-                  annotation_text="60 分：开始看不进", annotation_position="bottom right")
-    fig.add_hline(y=75, line_dash="dash", line_color="#8d4227", opacity=.35,
-                  annotation_text="75 分：身体开始抗议", annotation_position="top right")
-
-    fig.update_layout(
-        height=320,
-        margin=dict(l=10, r=10, t=30, b=10),
-        xaxis_title="馆内第几分钟",
-        yaxis_title="疲劳值",
-        yaxis=dict(range=[0, 110]),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
-        font=dict(family="PingFang SC, Microsoft YaHei, sans-serif", size=12),
-        plot_bgcolor="rgba(0,0,0,0)",
-        paper_bgcolor="rgba(0,0,0,0)",
-    )
-    return fig
 
 
 museum_name, rooms = get_rooms()
@@ -174,11 +149,8 @@ for item in best["plan"]:
 st.divider()
 
 st.subheader("疲劳曲线")
-fig = curve_figure(best,base)
-try:
-    st.plotly_chart(fig,width="stretch")
-except TypeError:
-    st.plotly_chart(fig,use_container_width=True)
+df = curve_figure(best, base)
+st.line_chart(df, x="馆内分钟", y="疲劳值", color="方案", height=320)
 st.caption("虚线是\"如果一口气看完\"会走成什么样。两条线的差距，就是这 20 分钟休息的价值。")
 
 with st.expander("如果一口气看完会怎样"):
